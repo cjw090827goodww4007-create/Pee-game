@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pee Game - Retro Edition</title>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background-color: #FFCC00;
+            font-family: 'Press Start 2P', cursive;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            text-align: center;
+        }
+        #app-container {
+            background-color: #fff;
+            padding: 40px;
+            border: 6px solid #000;
+            box-shadow: 10px 10px 0px #000;
+            width: 95%;
+            max-width: 900px; /* 방이 넓어졌으므로 크기 약간 증가 */
+        }
+        h1 {
+            font-size: 2.5em;
+            color: #fff;
+            text-shadow: 3px 3px 0px #000, -3px -3px 0px #000, 3px -3px 0px #000, -3px 3px 0px #000;
+            margin-bottom: 40px;
+            letter-spacing: 2px;
+        }
+        .btn {
+            display: block;
+            width: 80%;
+            margin: 15px auto;
+            padding: 15px;
+            font-size: 1em;
+            font-family: 'Press Start 2P', cursive;
+            color: #000;
+            background-color: #fff;
+            border: 4px solid #000;
+            box-shadow: 4px 4px 0px #000;
+            cursor: pointer;
+            transition: all 0.1s;
+        }
+        .btn:active {
+            transform: translate(4px, 4px);
+            box-shadow: 0px 0px 0px #000;
+        }
+        .screen { display: none; }
+        .active { display: block; }
+        
+        #game-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 40px;
+            padding: 0 20px;
+        }
+        #turn-indicator {
+            font-size: 1.2em;
+            text-shadow: 1px 1px 0px #000;
+        }
+        #room-indicator {
+            font-size: 0.8em;
+            color: #555;
+        }
+        .red-turn { color: #e74c3c; }
+        .blue-turn { color: #3498db; }
+        
+        #urinals-container {
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+            gap: 15px;
+            margin-bottom: 50px;
+            min-height: 120px;
+            padding: 20px 0;
+            border-bottom: 4px solid #ccc;
+        }
+
+        /* 문 (Door) 픽셀 아트 스타일 */
+        .door {
+            width: 50px;
+            height: 90px;
+            background-color: #8B4513; /* 나무색 */
+            border: 4px solid #000;
+            box-shadow: inset -5px -5px 0px #5c2e0b;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+            font-size: 0.6em;
+            margin: 0 15px;
+            position: relative;
+            transition: transform 0.1s;
+        }
+        .door:active { transform: scale(0.95); }
+        .door::after { /* 문고리 */
+            content: '';
+            position: absolute;
+            right: 5px;
+            top: 50%;
+            width: 8px;
+            height: 8px;
+            background-color: #f1c40f;
+            border: 2px solid #000;
+            border-radius: 50%;
+        }
+        .door.left-door::after { left: 5px; right: auto; }
+
+        /* 소변기 스타일 */
+        .urinal {
+            width: 40px;
+            height: 70px;
+            border: 4px solid #000;
+            border-radius: 4px 4px 15px 15px;
+            background-color: #e0e0e0;
+            box-shadow: inset -5px -5px 0px #b0b0b0, 4px 4px 0px rgba(0,0,0,0.2);
+            cursor: pointer;
+            position: relative;
+        }
+        .urinal::before {
+            content: '';
+            position: absolute;
+            top: -15px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 10px;
+            height: 15px;
+            background-color: #95a5a6;
+            border: 3px solid #000;
+            border-bottom: none;
+        }
+
+        /* 플레이어 스타일 */
+        .player {
+            position: absolute;
+            bottom: -10px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 32px;
+            height: 55px;
+            z-index: 10;
+            cursor: not-allowed;
+        }
+        .player-head {
+            width: 20px;
+            height: 20px;
+            background-color: #f1c27d;
+            border: 3px solid #000;
+            margin: 0 auto;
+        }
+        .player-body {
+            width: 32px;
+            height: 35px;
+            border: 3px solid #000;
+            margin-top: -3px;
+            box-shadow: inset -4px -4px 0px rgba(0,0,0,0.2);
+        }
+        .player.red .player-body { background-color: #e74c3c; }
+        .player.blue .player-body { background-color: #3498db; }
+        
+        .setting-item { margin: 30px 0; text-align: left; font-size: 0.8em; line-height: 2; }
+    </style>
+</head>
+<body>
+
+<div id="app-container">
+    <div id="screen-main" class="screen active">
+        <h1 style="color: #3498db;"><span style="color:#e74c3c">PEE</span> GAME</h1>
+        <button class="btn" onclick="startGame()">START</button>
+        <button class="btn" onclick="showScreen('screen-settings')">SETTINGS</button>
+        <button class="btn" onclick="exitGame()">EXIT</button>
+    </div>
+
+    <div id="screen-settings" class="screen">
+        <h1 style="font-size: 1.5em; color: #333; text-shadow: none;">SETTINGS</h1>
+        <div class="setting-item">
+            <label>SOUND: </label>
+            <input type="range" min="0" max="100" value="50">
+        </div>
+        <div class="setting-item">
+            <label>LANGUAGE: </label>
+            <select style="font-family: 'Press Start 2P'; padding: 5px;">
+                <option value="ko">KOR</option>
+                <option value="en">ENG</option>
+            </select>
+        </div>
+        <button class="btn" onclick="showScreen('screen-main')">BACK</button>
+    </div>
+
+    <div id="screen-game" class="screen">
+        <div id="game-header">
+            <div id="turn-indicator"></div>
+            <div id="room-indicator">ROOM 1</div>
+        </div>
+        <div id="urinals-container"></div>
+        <button class="btn" onclick="showScreen('screen-main')" style="font-size: 0.7em; margin-top: 30px; width: 50%;">GIVE UP</button>
+    </div>
+
+    <div id="screen-gameover" class="screen">
+        <h1 id="gameover-message" style="font-size: 2em;"></h1>
+        <p id="gameover-reason" style="font-size: 0.8em; line-height: 1.5; margin-bottom: 30px;"></p>
+        <button class="btn" onclick="showScreen('screen-main')">MAIN MENU</button>
+    </div>
+</div>
+
+<script>
+    let urinals = [];
+    let currentTurn = 'red';
+    let currentRoom = 0; // 0번 방, 1번 방
+    const URINALS_PER_ROOM = 10; // 방 하나당 최대 10개
+
+    function showScreen(screenId) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(screenId).classList.add('active');
+    }
+
+    function exitGame() {
+        alert("게임을 종료합니다. (브라우저 탭을 닫아주세요)");
+    }
+
+    function startGame() {
+        // 7개 ~ 20개 사이의 소변기 랜덤 생성
+        const totalUrinals = Math.floor(Math.random() * 14) + 7; 
+        urinals = new Array(totalUrinals).fill(null);
+        currentTurn = 'red';
+        currentRoom = 0; // 항상 첫 번째 방에서 시작
+        renderGame();
+        showScreen('screen-game');
+    }
+
+    function changeRoom(direction) {
+        currentRoom += direction;
+        renderGame();
+    }
+
+    function renderGame() {
+        // 상단 상태 표시
+        const turnIndicator = document.getElementById('turn-indicator');
+        turnIndicator.textContent = currentTurn === 'red' ? 'TURN: RED' : 'TURN: BLUE';
+        turnIndicator.className = currentTurn === 'red' ? 'red-turn' : 'blue-turn';
+
+        document.getElementById('room-indicator').textContent = `ROOM ${currentRoom + 1} / ${Math.ceil(urinals.length / URINALS_PER_ROOM)}`;
+
+        const container = document.getElementById('urinals-container');
+        container.innerHTML = '';
+
+        // 현재 방에서 보여줄 소변기 인덱스 계산
+        const startIndex = currentRoom * URINALS_PER_ROOM;
+        const endIndex = Math.min(startIndex + URINALS_PER_ROOM, urinals.length);
+
+        // 이전 방으로 가는 문 (왼쪽)
+        if (currentRoom > 0) {
+            const leftDoor = document.createElement('div');
+            leftDoor.className = 'door left-door';
+            leftDoor.textContent = '◀';
+            leftDoor.onclick = () => changeRoom(-1);
+            container.appendChild(leftDoor);
+        }
+
+        // 소변기 렌더링
+        for (let i = startIndex; i < endIndex; i++) {
+            const state = urinals[i];
+            const urinalDiv = document.createElement('div');
+            urinalDiv.classList.add('urinal');
+            
+            // 실제 배열의 인덱스를 넘겨줍니다.
+            urinalDiv.onclick = () => handleUrinalClick(i);
+
+            if (state !== null) {
+                const playerDiv = document.createElement('div');
+                playerDiv.classList.add('player', state);
+                
+                const headDiv = document.createElement('div');
+                headDiv.classList.add('player-head');
+                
+                const bodyDiv = document.createElement('div');
+                bodyDiv.classList.add('player-body');
+
+                playerDiv.appendChild(headDiv);
+                playerDiv.appendChild(bodyDiv);
+                urinalDiv.appendChild(playerDiv);
+            }
+            
+            container.appendChild(urinalDiv);
+        }
+
+        // 다음 방으로 가는 문 (오른쪽)
+        if (endIndex < urinals.length) {
+            const rightDoor = document.createElement('div');
+            rightDoor.className = 'door';
+            rightDoor.textContent = '▶';
+            rightDoor.onclick = () => changeRoom(1);
+            container.appendChild(rightDoor);
+        }
+    }
+
+    function handleUrinalClick(globalIndex) {
+        if (urinals[globalIndex] !== null) return;
+
+        // 규칙 검사 (방이 나뉘어 있어도 전체 배열을 기준으로 완벽히 검사함)
+        let isViolation = false;
+        if (globalIndex > 0 && urinals[globalIndex - 1] !== null) isViolation = true;
+        if (globalIndex < urinals.length - 1 && urinals[globalIndex + 1] !== null) isViolation = true;
+
+        if (isViolation) {
+            const winner = currentTurn === 'red' ? 'BLUE TEAM' : 'RED TEAM';
+            endGame(`${winner} WIN!`, "GAME OVER: 옆 칸에 사람이 있습니다.");
+            return;
+        }
+
+        // 정상 배치
+        urinals[globalIndex] = currentTurn;
+        currentTurn = currentTurn === 'red' ? 'blue' : 'red';
+        renderGame();
+
+        // 남은 자리 검사
+        if (!hasAvailableMoves()) {
+            const winner = currentTurn === 'red' ? 'BLUE TEAM' : 'RED TEAM';
+            endGame(`${winner} WIN!`, "GAME OVER: 더 이상 배치할 공간이 없습니다.");
+        }
+    }
+
+    function hasAvailableMoves() {
+        for (let i = 0; i < urinals.length; i++) {
+            if (urinals[i] === null) {
+                let canPlace = true;
+                if (i > 0 && urinals[i - 1] !== null) canPlace = false;
+                if (i < urinals.length - 1 && urinals[i + 1] !== null) canPlace = false;
+                
+                if (canPlace) return true;
+            }
+        }
+        return false;
+    }
+
+    function endGame(title, reason) {
+        document.getElementById('gameover-message').textContent = title;
+        document.getElementById('gameover-reason').textContent = reason;
+        showScreen('screen-gameover');
+    }
+</script>
+
+</body>
+</html>
